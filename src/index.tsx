@@ -4,17 +4,28 @@ import App from './App'; // Assumes App.tsx is also in src/ or path is adjusted
 
 console.log('[DEBUG] index.tsx file loaded');
 
-// Register Service Worker for PWA capabilities
+// Register Service Worker only in production; in dev unregister any stale worker/caches
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/service-worker.js')
-      .then((registration) => {
-        console.log('[DEBUG] ServiceWorker registration successful with scope: ', registration.scope);
-      })
-      .catch((error) => {
-        console.log('[DEBUG] ServiceWorker registration failed: ', error);
+  if (import.meta.env.PROD) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/service-worker.js')
+        .then((registration) => {
+          console.log('[DEBUG] ServiceWorker registration successful with scope: ', registration.scope);
+        })
+        .catch((error) => {
+          console.log('[DEBUG] ServiceWorker registration failed: ', error);
+        });
+    });
+  } else {
+    navigator.serviceWorker.getRegistrations().then((registrations) => {
+      registrations.forEach((registration) => registration.unregister());
+    });
+    if ('caches' in window) {
+      caches.keys().then((names) => {
+        names.forEach((name) => caches.delete(name));
       });
-  });
+    }
+  }
 }
 
 const rootElement = document.getElementById('root');

@@ -93,9 +93,9 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({ operations, allSettings
   }
 
   return (
-    <div className="flex flex-col items-center space-y-6 p-4 w-full">
-      <div className="w-full max-w-xl bg-white p-4 rounded-lg shadow-lg flex justify-between items-center">
-        <div className="text-lg">
+    <div className="flex flex-col items-center space-y-3 sm:space-y-4 p-1 sm:p-4 w-full">
+      <div className="w-full max-w-xl bg-white px-4 py-3 rounded-lg shadow-lg flex justify-between items-center">
+        <div className="text-base sm:text-lg">
           <span className="font-semibold text-sky-700">Topic:</span> {getTopicDisplay()}
           {currentOperationForQuestion && operations.length > 1 && (
             <span className="text-sm text-gray-500 ml-2">({currentOperationForQuestion})</span>
@@ -103,25 +103,25 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({ operations, allSettings
         </div>
         <button
           onClick={() => onEndPractice(practiceStats, elapsedTimeMs)}
-          className="bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-150"
+          className="bg-red-500 hover:bg-red-600 text-white text-sm sm:text-base font-semibold py-1.5 sm:py-2 px-3 sm:px-4 rounded-lg shadow-md transition duration-150"
           aria-label="End Practice Session"
         >
           End Practice
         </button>
       </div>
 
-      <div className="w-full max-w-xl bg-white p-4 rounded-lg shadow-lg flex justify-around text-center">
+      <div className="w-full max-w-xl bg-white px-4 py-2.5 sm:py-3 rounded-lg shadow-lg flex justify-around text-center">
         <div>
-          <p className="text-sm text-gray-500">Timer</p>
-          <p className="text-2xl font-bold text-sky-600" aria-live="polite">{formatTime(elapsedTimeMs)}</p>
+          <p className="text-xs sm:text-sm text-gray-500">Timer</p>
+          <p className="text-xl sm:text-2xl font-bold text-sky-600" aria-live="polite">{formatTime(elapsedTimeMs)}</p>
         </div>
         <div>
-          <p className="text-sm text-gray-500">Correct</p>
-          <p className="text-2xl font-bold text-green-500" aria-live="polite">{correctAnswers}</p>
+          <p className="text-xs sm:text-sm text-gray-500">Correct</p>
+          <p className="text-xl sm:text-2xl font-bold text-green-500" aria-live="polite">{correctAnswers}</p>
         </div>
         <div>
-          <p className="text-sm text-gray-500">Incorrect</p>
-          <p className="text-2xl font-bold text-red-500" aria-live="polite">{incorrectAnswers}</p>
+          <p className="text-xs sm:text-sm text-gray-500">Incorrect</p>
+          <p className="text-xl sm:text-2xl font-bold text-red-500" aria-live="polite">{incorrectAnswers}</p>
         </div>
       </div>
 

@@ -34,7 +34,13 @@ const App: React.FC = () => {
   console.log('[DEBUG] App rendering, gameState:', gameState);
   const [activeOperations, setActiveOperations] = useState<OperationType[] | null>(null);
   const [activePracticeAllSettings, setActivePracticeAllSettings] = useState<AllPracticeSettings | null>(null);
-  const [activeAnswerFormat, setActiveAnswerFormat] = useState<AnswerFormat>(AnswerFormat.MULTIPLE_CHOICE);
+  const savedAnswerFormat = localStorage.getItem('mathAppAnswerFormat');
+  const initialAnswerFormat =
+    savedAnswerFormat === AnswerFormat.OPEN_ENDED || savedAnswerFormat === AnswerFormat.MULTIPLE_CHOICE
+      ? savedAnswerFormat
+      : AnswerFormat.MULTIPLE_CHOICE;
+
+  const [activeAnswerFormat, setActiveAnswerFormat] = useState<AnswerFormat>(initialAnswerFormat);
   const savedSettings = localStorage.getItem('mathAppSettings');
 const [allSettings, setAllSettings] = useState<AllPracticeSettings>(
   savedSettings ? JSON.parse(savedSettings) : initialGlobalSettings
@@ -47,6 +53,11 @@ const [allSettings, setAllSettings] = useState<AllPracticeSettings>(
   useEffect(() => {
     localStorage.setItem('mathAppSettings', JSON.stringify(allSettings));
   }, [allSettings]);
+
+  // Persist selected answer format to localStorage whenever it changes
+  useEffect(() => {
+    localStorage.setItem('mathAppAnswerFormat', activeAnswerFormat);
+  }, [activeAnswerFormat]);
 
   const handleStartPractice = useCallback((operations: OperationType[], settings: AllPracticeSettings, answerFormat: AnswerFormat) => {
     setActiveOperations(operations);
@@ -93,21 +104,21 @@ const [allSettings, setAllSettings] = useState<AllPracticeSettings>(
     
     switch (gameState) {
       case GameState.SETTINGS:
-        return <SettingsForm initialSettings={allSettings} onStartPractice={handleStartPractice} />;
+        return <SettingsForm initialSettings={allSettings} initialAnswerFormat={activeAnswerFormat} onStartPractice={handleStartPractice} />;
       case GameState.PRACTICING:
         if (activeOperations && activeOperations.length > 0 && activePracticeAllSettings) {
           return <PracticeScreen operations={activeOperations} allSettings={activePracticeAllSettings} answerFormat={activeAnswerFormat} onEndPractice={handleEndPractice} />;
         }
         // Fallback if state is inconsistent
         setGameState(GameState.SETTINGS); 
-        return <SettingsForm initialSettings={allSettings} onStartPractice={handleStartPractice} />;
+        return <SettingsForm initialSettings={allSettings} initialAnswerFormat={activeAnswerFormat} onStartPractice={handleStartPractice} />;
       case GameState.RESULTS:
         if (finalStats) {
           return <ResultsScreen stats={finalStats} detailedStats={detailedPracticeStats} onRestartSameSettings={handleRestartSameSettings} onGoToSettings={handleGoToSettings} />;
         }
         // Fallback if stats are missing
         setGameState(GameState.SETTINGS);
-        return <SettingsForm initialSettings={allSettings} onStartPractice={handleStartPractice} />;
+        return <SettingsForm initialSettings={allSettings} initialAnswerFormat={activeAnswerFormat} onStartPractice={handleStartPractice} />;
       default:
         return <p>Loading...</p>;
     }
@@ -117,10 +128,10 @@ const [allSettings, setAllSettings] = useState<AllPracticeSettings>(
     <ErrorBoundary>
       <div className="min-h-screen flex flex-col">
         <Header />
-        <main className="flex-grow container mx-auto px-4 py-8 flex items-center justify-center">
+        <main className="flex-grow container mx-auto px-3 sm:px-4 py-3 sm:py-6 flex items-center justify-center">
           {renderContent()}
         </main>
-        <footer className="text-center py-4 text-sm text-slate-500">
+        <footer className="text-center py-3 text-xs sm:text-sm text-slate-500">
           <p>&copy; {new Date().getFullYear()} Math Whiz Practice. Sharpen Your Skills!</p>
         </footer>
       </div>
