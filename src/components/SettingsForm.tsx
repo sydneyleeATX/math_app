@@ -4,8 +4,13 @@ import { unlockSpeechSynthesis } from '../utils/speechHelpers';
 
 interface SettingsFormProps {
   initialSettings: AllPracticeSettings;
+  initialSelectedOperations: OperationType[];
   initialAnswerFormat: AnswerFormat;
   initialQuestionFormat: QuestionFormat;
+  onSettingsChange: (settings: AllPracticeSettings) => void;
+  onSelectedOperationsChange: (operations: OperationType[]) => void;
+  onAnswerFormatChange: (format: AnswerFormat) => void;
+  onQuestionFormatChange: (format: QuestionFormat) => void;
   onStartPractice: (
     operations: OperationType[],
     settings: AllPracticeSettings,
@@ -39,19 +44,28 @@ const defaultSettingsForOperation = (op: OperationType): PracticeSettings => {
 
 const SettingsForm: React.FC<SettingsFormProps> = ({
   initialSettings,
+  initialSelectedOperations,
   initialAnswerFormat,
   initialQuestionFormat,
+  onSettingsChange,
+  onSelectedOperationsChange,
+  onAnswerFormatChange,
+  onQuestionFormatChange,
   onStartPractice,
 }) => {
   const [currentSettings, setCurrentSettings] = useState<AllPracticeSettings>(initialSettings);
-  const [selectedOperations, setSelectedOperations] = useState<OperationType[]>([ALL_OPERATIONS[0]]);
+  const [selectedOperations, setSelectedOperations] = useState<OperationType[]>(initialSelectedOperations);
   const [answerFormat, setAnswerFormat] = useState<AnswerFormat>(initialAnswerFormat);
   const [questionFormat, setQuestionFormat] = useState<QuestionFormat>(initialQuestionFormat);
 
-  // Sync currentSettings with initialSettings when prop changes
+  // Sync local state with props when they change
   useEffect(() => {
     setCurrentSettings(initialSettings);
   }, [initialSettings]);
+
+  useEffect(() => {
+    setSelectedOperations(initialSelectedOperations);
+  }, [initialSelectedOperations]);
 
   useEffect(() => {
     setAnswerFormat(initialAnswerFormat);
@@ -63,32 +77,34 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
 
   const handleAnswerFormatChange = (format: AnswerFormat) => {
     setAnswerFormat(format);
-    localStorage.setItem('mathAppAnswerFormat', format);
+    onAnswerFormatChange(format);
   };
 
   const handleQuestionFormatChange = (format: QuestionFormat) => {
     setQuestionFormat(format);
-    localStorage.setItem('mathAppQuestionFormat', format);
+    onQuestionFormatChange(format);
   };
 
   const handleOperationToggle = (opToToggle: OperationType) => {
-    setSelectedOperations(prev =>
-      prev.includes(opToToggle)
-        ? prev.filter(op => op !== opToToggle)
-        : [...prev, opToToggle]
-    );
+    const nextOps = selectedOperations.includes(opToToggle)
+      ? selectedOperations.filter(op => op !== opToToggle)
+      : [...selectedOperations, opToToggle];
+    setSelectedOperations(nextOps);
+    onSelectedOperationsChange(nextOps);
   };
 
   const handleRiddleDifficultyChange = (difficulty: RiddleDifficulty) => {
-    setCurrentSettings(prev => ({
-      ...prev,
+    const nextSettings: AllPracticeSettings = {
+      ...currentSettings,
       [OperationType.RIDDLE]: {
-        ...prev[OperationType.RIDDLE],
+        ...currentSettings[OperationType.RIDDLE],
         lower: 1,
         upper: 20,
         riddleDifficulty: difficulty,
       },
-    }));
+    };
+    setCurrentSettings(nextSettings);
+    onSettingsChange(nextSettings);
   };
 
   const handleAlgebraDifficultyChange = (difficulty: AlgebraDifficulty) => {
@@ -98,28 +114,32 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
         : difficulty === AlgebraDifficulty.MEDIUM
           ? 60
           : 20;
-    setCurrentSettings(prev => ({
-      ...prev,
+    const nextSettings: AllPracticeSettings = {
+      ...currentSettings,
       [OperationType.ALGEBRA]: {
-        ...prev[OperationType.ALGEBRA],
+        ...currentSettings[OperationType.ALGEBRA],
         lower: -limit,
         upper: limit,
         algebraDifficulty: difficulty,
       },
-    }));
+    };
+    setCurrentSettings(nextSettings);
+    onSettingsChange(nextSettings);
   };
 
   const handleInputChange = (op: OperationType, field: keyof PracticeSettings, value: string) => {
     const numValue = parseInt(value, 10);
     const processedValue = (value === "" || value === "-") ? value : (isNaN(numValue) ? currentSettings[op][field] : numValue);
 
-    setCurrentSettings(prev => ({
-      ...prev,
+    const nextSettings: AllPracticeSettings = {
+      ...currentSettings,
       [op]: {
-        ...prev[op],
+        ...currentSettings[op],
         [field]: processedValue
       }
-    }));
+    };
+    setCurrentSettings(nextSettings);
+    onSettingsChange(nextSettings);
   };
   
   const validateAndParseLimits = (opType: OperationType, field: keyof PracticeSettings, fallback: number, sourceSettings: AllPracticeSettings): number => {

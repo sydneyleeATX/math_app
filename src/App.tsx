@@ -30,37 +30,84 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
 }
 
 
+const loadSavedSelectedOperations = (): OperationType[] => {
+  try {
+    const raw = localStorage.getItem('mathAppSelectedOperations');
+    if (!raw) return [ALL_OPERATIONS[0]];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      const valid = parsed.filter((op): op is OperationType =>
+        ALL_OPERATIONS.includes(op as OperationType)
+      );
+      if (valid.length > 0) return valid;
+    }
+  } catch {
+    // Fallback to default
+  }
+  return [ALL_OPERATIONS[0]];
+};
+
+const loadSavedSettings = (): AllPracticeSettings => {
+  try {
+    const raw = localStorage.getItem('mathAppSettings');
+    if (!raw) return initialGlobalSettings;
+    const parsed = JSON.parse(raw);
+    const merged = { ...initialGlobalSettings };
+    for (const op of ALL_OPERATIONS) {
+      if (parsed && parsed[op] && typeof parsed[op] === 'object') {
+        merged[op] = { ...initialGlobalSettings[op], ...parsed[op] };
+      }
+    }
+    return merged;
+  } catch {
+    return initialGlobalSettings;
+  }
+};
+
+const loadSavedAnswerFormat = (): AnswerFormat => {
+  try {
+    const saved = localStorage.getItem('mathAppAnswerFormat');
+    if (saved === AnswerFormat.OPEN_ENDED || saved === AnswerFormat.MULTIPLE_CHOICE) {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return AnswerFormat.MULTIPLE_CHOICE;
+};
+
+const loadSavedQuestionFormat = (): QuestionFormat => {
+  try {
+    const saved = localStorage.getItem('mathAppQuestionFormat');
+    if (saved === QuestionFormat.AUDIO || saved === QuestionFormat.TEXT) {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return QuestionFormat.TEXT;
+};
+
+
 const App: React.FC = () => {
   const [gameState, setGameState] = useState<GameState>(GameState.SETTINGS);
   console.log('[DEBUG] App rendering, gameState:', gameState);
+  const [selectedOperations, setSelectedOperations] = useState<OperationType[]>(loadSavedSelectedOperations);
   const [activeOperations, setActiveOperations] = useState<OperationType[] | null>(null);
   const [activePracticeAllSettings, setActivePracticeAllSettings] = useState<AllPracticeSettings | null>(null);
-  const savedAnswerFormat = localStorage.getItem('mathAppAnswerFormat');
-  const initialAnswerFormat =
-    savedAnswerFormat === AnswerFormat.OPEN_ENDED || savedAnswerFormat === AnswerFormat.MULTIPLE_CHOICE
-      ? savedAnswerFormat
-      : AnswerFormat.MULTIPLE_CHOICE;
-
-  const [activeAnswerFormat, setActiveAnswerFormat] = useState<AnswerFormat>(initialAnswerFormat);
-  const savedQuestionFormat = localStorage.getItem('mathAppQuestionFormat');
-  const initialQuestionFormat =
-    savedQuestionFormat === QuestionFormat.AUDIO || savedQuestionFormat === QuestionFormat.TEXT
-      ? savedQuestionFormat
-      : QuestionFormat.TEXT;
-  const [activeQuestionFormat, setActiveQuestionFormat] = useState<QuestionFormat>(initialQuestionFormat);
-  const savedSettings = localStorage.getItem('mathAppSettings');
-  const [allSettings, setAllSettings] = useState<AllPracticeSettings>(() => {
-    if (!savedSettings) return initialGlobalSettings;
-    try {
-      const parsed = JSON.parse(savedSettings);
-      return { ...initialGlobalSettings, ...parsed };
-    } catch {
-      return initialGlobalSettings;
-    }
-  });
+  const [activeAnswerFormat, setActiveAnswerFormat] = useState<AnswerFormat>(loadSavedAnswerFormat);
+  const [activeQuestionFormat, setActiveQuestionFormat] = useState<QuestionFormat>(loadSavedQuestionFormat);
+  const [allSettings, setAllSettings] = useState<AllPracticeSettings>(loadSavedSettings);
   
   const [finalStats, setFinalStats] = useState<FinalStats | null>(null);
   const [detailedPracticeStats, setDetailedPracticeStats] = useState<PracticeStat[]>([]);
+
+  // Persist selected operations whenever non-empty
+  useEffect(() => {
+    if (selectedOperations.length > 0) {
+      localStorage.setItem('mathAppSelectedOperations', JSON.stringify(selectedOperations));
+    }
+  }, [selectedOperations]);
 
   // Persist settings to localStorage whenever they change
   useEffect(() => {
@@ -83,6 +130,7 @@ const App: React.FC = () => {
     answerFormat: AnswerFormat,
     questionFormat: QuestionFormat
   ) => {
+    setSelectedOperations(operations);
     setActiveOperations(operations);
     setActivePracticeAllSettings(settings);
     setActiveAnswerFormat(answerFormat);
@@ -134,8 +182,13 @@ const App: React.FC = () => {
         return (
           <SettingsForm
             initialSettings={allSettings}
+            initialSelectedOperations={selectedOperations}
             initialAnswerFormat={activeAnswerFormat}
             initialQuestionFormat={activeQuestionFormat}
+            onSettingsChange={setAllSettings}
+            onSelectedOperationsChange={setSelectedOperations}
+            onAnswerFormatChange={setActiveAnswerFormat}
+            onQuestionFormatChange={setActiveQuestionFormat}
             onStartPractice={handleStartPractice}
           />
         );
@@ -156,8 +209,13 @@ const App: React.FC = () => {
         return (
           <SettingsForm
             initialSettings={allSettings}
+            initialSelectedOperations={selectedOperations}
             initialAnswerFormat={activeAnswerFormat}
             initialQuestionFormat={activeQuestionFormat}
+            onSettingsChange={setAllSettings}
+            onSelectedOperationsChange={setSelectedOperations}
+            onAnswerFormatChange={setActiveAnswerFormat}
+            onQuestionFormatChange={setActiveQuestionFormat}
             onStartPractice={handleStartPractice}
           />
         );
@@ -170,8 +228,13 @@ const App: React.FC = () => {
         return (
           <SettingsForm
             initialSettings={allSettings}
+            initialSelectedOperations={selectedOperations}
             initialAnswerFormat={activeAnswerFormat}
             initialQuestionFormat={activeQuestionFormat}
+            onSettingsChange={setAllSettings}
+            onSelectedOperationsChange={setSelectedOperations}
+            onAnswerFormatChange={setActiveAnswerFormat}
+            onQuestionFormatChange={setActiveQuestionFormat}
             onStartPractice={handleStartPractice}
           />
         );
