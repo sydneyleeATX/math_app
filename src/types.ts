@@ -8,6 +8,7 @@ export enum OperationType {
   SQUARE_ROOT = 'Square Root',
   DECIMALS = 'Decimal Operations',
   RIDDLE = 'Riddle',
+  ALGEBRA = 'Algebra',
 }
 
 export const ALL_OPERATIONS: OperationType[] = [
@@ -20,9 +21,16 @@ export const ALL_OPERATIONS: OperationType[] = [
   OperationType.SQUARE_ROOT,
   OperationType.DECIMALS,
   OperationType.RIDDLE,
+  OperationType.ALGEBRA,
 ];
 
 export enum RiddleDifficulty {
+  EASY = 'Easy',
+  MEDIUM = 'Medium',
+  HARD = 'Hard',
+}
+
+export enum AlgebraDifficulty {
   EASY = 'Easy',
   MEDIUM = 'Medium',
   HARD = 'Hard',
@@ -63,6 +71,8 @@ export interface PracticeSettings {
   decimalDivisionPlaces?: number;
   // Specific for riddles
   riddleDifficulty?: RiddleDifficulty;
+  // Specific for algebra
+  algebraDifficulty?: AlgebraDifficulty;
 }
 
 export type AllPracticeSettings = {

@@ -1,4 +1,4 @@
-import { OperationType, RiddleDifficulty, type Question, type Answer, type FractionType, type PracticeSettings } from '../types';
+import { OperationType, RiddleDifficulty, AlgebraDifficulty, type Question, type Answer, type FractionType, type PracticeSettings } from '../types';
 
 export function getRandomInt(min: number, max: number): number {
   min = Math.ceil(min);
@@ -493,6 +493,209 @@ function generateRiddleExpression(difficulty: RiddleDifficulty): { text: string;
 }
 
 
+function formatSignedTerm(n: number): string {
+  return n < 0 ? `(${n})` : `${n}`;
+}
+
+function formatAddSubTail(n: number): string {
+  return n >= 0 ? `+ ${n}` : `- ${Math.abs(n)}`;
+}
+
+function getRandomNonZeroInt(min: number, max: number): number {
+  let val = 0;
+  for (let i = 0; i < 30; i++) {
+    val = getRandomInt(min, max);
+    if (val !== 0) return val;
+  }
+  return max > 0 ? 1 : -1;
+}
+
+function generateOneOpAlgebra(limit: number): { text: string; answer: number } {
+  const op = pickRandom(['+', '-', '×', '÷'] as const);
+
+  switch (op) {
+    case '+': {
+      // Pick x and b in [-limit, limit] such that c = x + b is also in [-limit, limit]
+      const x = getRandomInt(-limit, limit);
+      const bMin = Math.max(-limit, -limit - x);
+      const bMax = Math.min(limit, limit - x);
+      const b = getRandomNonZeroInt(bMin, bMax);
+      const c = x + b;
+      const text = Math.random() < 0.5
+        ? `? + ${formatSignedTerm(b)} = ${c}`
+        : `${b} + ? = ${c}`;
+      return { text, answer: x };
+    }
+    case '-': {
+      if (Math.random() < 0.5) {
+        // ? - b = c => c = x - b
+        const x = getRandomInt(-limit, limit);
+        const bMin = Math.max(-limit, x - limit);
+        const bMax = Math.min(limit, x + limit);
+        const b = getRandomNonZeroInt(bMin, bMax);
+        const c = x - b;
+        return { text: `? - ${formatSignedTerm(b)} = ${c}`, answer: x };
+      } else {
+        // a - ? = c => c = a - x
+        const x = getRandomInt(-limit, limit);
+        const aMin = Math.max(-limit, x - limit);
+        const aMax = Math.min(limit, x + limit);
+        const a = getRandomNonZeroInt(aMin, aMax);
+        const c = a - x;
+        return { text: `${a} - ? = ${c}`, answer: x };
+      }
+    }
+    case '×': {
+      // ? × b = c or a × ? = c with |factor| >= 2 so solution is unique and non-trivial
+      const maxFactor = Math.min(12, Math.floor(limit / 2));
+      const factorMag = getRandomInt(2, Math.max(2, maxFactor));
+      const factor = Math.random() < 0.5 ? factorMag : -factorMag;
+      const maxX = Math.floor(limit / factorMag);
+      const x = getRandomInt(-maxX, maxX);
+      const c = x * factor;
+      const text = Math.random() < 0.5
+        ? `? × ${formatSignedTerm(factor)} = ${c}`
+        : `${factor} × ? = ${c}`;
+      return { text, answer: x };
+    }
+    case '÷': {
+      const maxDiv = Math.min(12, Math.floor(limit / 2));
+      if (Math.random() < 0.5) {
+        // ? ÷ b = c => x = b * c
+        const bMag = getRandomInt(2, Math.max(2, maxDiv));
+        const b = Math.random() < 0.5 ? bMag : -bMag;
+        const maxC = Math.floor(limit / bMag);
+        const c = getRandomNonZeroInt(-maxC, maxC);
+        const x = b * c;
+        return { text: `? ÷ ${formatSignedTerm(b)} = ${c}`, answer: x };
+      } else {
+        // a ÷ ? = c => a = x * c, both x != 0 and c != 0 so solution is unique
+        const xMag = getRandomInt(2, Math.max(2, maxDiv));
+        const x = Math.random() < 0.5 ? xMag : -xMag;
+        const maxC = Math.floor(limit / xMag);
+        const c = getRandomNonZeroInt(-maxC, maxC);
+        const a = x * c;
+        return { text: `${a} ÷ ? = ${c}`, answer: x };
+      }
+    }
+  }
+}
+
+function generateTwoOpAlgebra(limit: number): { text: string; answer: number } {
+  const templates = [
+    // 1. a × ? ± b = c  or  ? × a ± b = c
+    (): { text: string; answer: number } => {
+      const maxA = Math.min(12, Math.floor(limit / 3));
+      const aMag = getRandomInt(2, Math.max(2, maxA));
+      const a = Math.random() < 0.5 ? aMag : -aMag;
+      const maxX = Math.floor(limit / aMag);
+      const x = getRandomNonZeroInt(-maxX, maxX);
+      const prod = a * x;
+      const bMin = Math.max(-limit, -limit - prod);
+      const bMax = Math.min(limit, limit - prod);
+      const b = getRandomNonZeroInt(bMin, bMax);
+      const c = prod + b;
+      const text = Math.random() < 0.5
+        ? `${a} × ? ${formatAddSubTail(b)} = ${c}`
+        : `? × ${formatSignedTerm(a)} ${formatAddSubTail(b)} = ${c}`;
+      return { text, answer: x };
+    },
+    // 2. a + b × ? = c  or  a - b × ? = c
+    (): { text: string; answer: number } => {
+      const maxB = Math.min(12, Math.floor(limit / 3));
+      const b = getRandomInt(2, Math.max(2, maxB));
+      const maxX = Math.floor(limit / b);
+      const x = getRandomNonZeroInt(-maxX, maxX);
+      const prod = b * x;
+      const useSub = Math.random() < 0.5;
+      const signedProd = useSub ? -prod : prod;
+      const aMin = Math.max(-limit, -limit - signedProd);
+      const aMax = Math.min(limit, limit - signedProd);
+      const a = getRandomNonZeroInt(aMin, aMax);
+      const c = a + signedProd;
+      const opSymbol = useSub ? '-' : '+';
+      return { text: `${a} ${opSymbol} ${b} × ? = ${c}`, answer: x };
+    },
+    // 3. ? ÷ a ± b = c
+    (): { text: string; answer: number } => {
+      const maxA = Math.min(10, Math.floor(limit / 3));
+      const aMag = getRandomInt(2, Math.max(2, maxA));
+      const a = Math.random() < 0.5 ? aMag : -aMag;
+      const maxQ = Math.floor(limit / aMag);
+      const q = getRandomNonZeroInt(-maxQ, maxQ);
+      const x = a * q;
+      const bMin = Math.max(-limit, -limit - q);
+      const bMax = Math.min(limit, limit - q);
+      const b = getRandomNonZeroInt(bMin, bMax);
+      const c = q + b;
+      return { text: `? ÷ ${formatSignedTerm(a)} ${formatAddSubTail(b)} = ${c}`, answer: x };
+    },
+    // 4. a ÷ ? ± b = c
+    (): { text: string; answer: number } => {
+      const maxX = Math.min(12, Math.floor(limit / 3));
+      const xMag = getRandomInt(2, Math.max(2, maxX));
+      const x = Math.random() < 0.5 ? xMag : -xMag;
+      const maxQ = Math.floor(limit / xMag);
+      const q = getRandomNonZeroInt(-maxQ, maxQ);
+      const a = x * q;
+      const bMin = Math.max(-limit, -limit - q);
+      const bMax = Math.min(limit, limit - q);
+      const b = getRandomNonZeroInt(bMin, bMax);
+      const c = q + b;
+      return { text: `${a} ÷ ? ${formatAddSubTail(b)} = ${c}`, answer: x };
+    },
+    // 5. a × (? ± b) = c
+    (): { text: string; answer: number } => {
+      const maxA = Math.min(10, Math.floor(limit / 3));
+      const aMag = getRandomInt(2, Math.max(2, maxA));
+      const a = Math.random() < 0.5 ? aMag : -aMag;
+      const maxInner = Math.floor(limit / aMag);
+      const inner = getRandomNonZeroInt(-maxInner, maxInner);
+      const bMin = Math.max(-limit, inner - limit);
+      const bMax = Math.min(limit, inner + limit);
+      const b = getRandomNonZeroInt(bMin, bMax);
+      const x = inner - b;
+      const c = a * inner;
+      return { text: `${a} × (? ${formatAddSubTail(b)}) = ${c}`, answer: x };
+    },
+    // 6. (? ± b) ÷ a = c
+    (): { text: string; answer: number } => {
+      const maxA = Math.min(10, Math.floor(limit / 3));
+      const aMag = getRandomInt(2, Math.max(2, maxA));
+      const a = Math.random() < 0.5 ? aMag : -aMag;
+      const maxC = Math.floor(limit / aMag);
+      const c = getRandomNonZeroInt(-maxC, maxC);
+      const inner = a * c;
+      const bMin = Math.max(-limit, inner - limit);
+      const bMax = Math.min(limit, inner + limit);
+      const b = getRandomNonZeroInt(bMin, bMax);
+      const x = inner - b;
+      return { text: `(? ${formatAddSubTail(b)}) ÷ ${formatSignedTerm(a)} = ${c}`, answer: x };
+    },
+  ];
+
+  return pickRandom(templates)();
+}
+
+function generateAlgebraExpression(difficulty: AlgebraDifficulty): { text: string; answer: number } {
+  switch (difficulty) {
+    case AlgebraDifficulty.MEDIUM: {
+      const limit = 60;
+      return Math.random() < 0.5 ? generateOneOpAlgebra(limit) : generateTwoOpAlgebra(limit);
+    }
+    case AlgebraDifficulty.HARD: {
+      const limit = 100;
+      return generateTwoOpAlgebra(limit);
+    }
+    case AlgebraDifficulty.EASY:
+    default: {
+      const limit = 20;
+      return generateOneOpAlgebra(limit);
+    }
+  }
+}
+
+
 export function generateQuestion(operationType: OperationType, settings: PracticeSettings): Question {
   const id = Date.now().toString() + Math.random().toString();
   let questionParts: (string | FractionType)[] = [];
@@ -513,6 +716,7 @@ export function generateQuestion(operationType: OperationType, settings: Practic
     decimalMultiplicationPlaces,
     decimalDivisionPlaces,
     riddleDifficulty = RiddleDifficulty.EASY,
+    algebraDifficulty = AlgebraDifficulty.EASY,
   } = settings;
 
 
@@ -689,6 +893,13 @@ export function generateQuestion(operationType: OperationType, settings: Practic
       const riddle = generateRiddleExpression(riddleDifficulty);
       correctAnswer = riddle.answer;
       questionParts = [riddle.text];
+      choices = shuffleArray([correctAnswer, ...generateNumericDistractors(correctAnswer, numDistractors)]);
+      break;
+    }
+    case OperationType.ALGEBRA: {
+      const algebra = generateAlgebraExpression(algebraDifficulty);
+      correctAnswer = algebra.answer;
+      questionParts = [algebra.text];
       choices = shuffleArray([correctAnswer, ...generateNumericDistractors(correctAnswer, numDistractors)]);
       break;
     }

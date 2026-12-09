@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { OperationType, RiddleDifficulty, type AllPracticeSettings, type PracticeSettings, ALL_OPERATIONS, AnswerFormat, QuestionFormat } from '../types';
+import { OperationType, RiddleDifficulty, AlgebraDifficulty, type AllPracticeSettings, type PracticeSettings, ALL_OPERATIONS, AnswerFormat, QuestionFormat } from '../types';
 import { unlockSpeechSynthesis } from '../utils/speechHelpers';
 
 interface SettingsFormProps {
@@ -30,6 +30,8 @@ const defaultSettingsForOperation = (op: OperationType): PracticeSettings => {
       return { lower: 1, upper: 10, decimalPlaces: 1 };
     case OperationType.RIDDLE:
       return { lower: 1, upper: 20, riddleDifficulty: RiddleDifficulty.EASY };
+    case OperationType.ALGEBRA:
+      return { lower: -20, upper: 20, algebraDifficulty: AlgebraDifficulty.EASY };
     default: // Addition, Subtraction, Multiplication, Division
       return { lower: 1, upper: 10 };
   }
@@ -89,6 +91,24 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
     }));
   };
 
+  const handleAlgebraDifficultyChange = (difficulty: AlgebraDifficulty) => {
+    const limit =
+      difficulty === AlgebraDifficulty.HARD
+        ? 100
+        : difficulty === AlgebraDifficulty.MEDIUM
+          ? 60
+          : 20;
+    setCurrentSettings(prev => ({
+      ...prev,
+      [OperationType.ALGEBRA]: {
+        ...prev[OperationType.ALGEBRA],
+        lower: -limit,
+        upper: limit,
+        algebraDifficulty: difficulty,
+      },
+    }));
+  };
+
   const handleInputChange = (op: OperationType, field: keyof PracticeSettings, value: string) => {
     const numValue = parseInt(value, 10);
     const processedValue = (value === "" || value === "-") ? value : (isNaN(numValue) ? currentSettings[op][field] : numValue);
@@ -129,6 +149,15 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
         opSettingsRef.lower = 1;
         opSettingsRef.upper = 20;
         opSettingsRef.riddleDifficulty = opSettingsRef.riddleDifficulty ?? RiddleDifficulty.EASY;
+        continue;
+      }
+
+      if (op === OperationType.ALGEBRA) {
+        const diff = opSettingsRef.algebraDifficulty ?? AlgebraDifficulty.EASY;
+        const limit = diff === AlgebraDifficulty.HARD ? 100 : diff === AlgebraDifficulty.MEDIUM ? 60 : 20;
+        opSettingsRef.lower = -limit;
+        opSettingsRef.upper = limit;
+        opSettingsRef.algebraDifficulty = diff;
         continue;
       }
 
@@ -364,6 +393,46 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
               </div>
             );
         }
+        case OperationType.ALGEBRA: {
+            const selectedDifficulty = opSettings.algebraDifficulty ?? AlgebraDifficulty.EASY;
+            const difficultyOptions: Array<{ value: AlgebraDifficulty; range: string; ops: string }> = [
+              { value: AlgebraDifficulty.EASY, range: '−20 to 20', ops: '1 operation' },
+              { value: AlgebraDifficulty.MEDIUM, range: '−60 to 60', ops: '1–2 operations' },
+              { value: AlgebraDifficulty.HARD, range: '−100 to 100', ops: '2 operations' },
+            ];
+            return (
+              <div className="mt-2">
+                <p className="text-sm font-medium text-gray-700 mb-2">Difficulty</p>
+                <div className="grid grid-cols-3 gap-3">
+                  {difficultyOptions.map(({ value, range, ops }) => (
+                    <label
+                      key={value}
+                      className={`flex flex-col items-center justify-center p-3 border-2 rounded-lg cursor-pointer transition-colors text-center ${
+                        selectedDifficulty === value
+                          ? 'border-sky-500 bg-sky-50 text-sky-800'
+                          : 'border-gray-300 hover:bg-sky-50/50 text-gray-700'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="algebraDifficulty"
+                        value={value}
+                        checked={selectedDifficulty === value}
+                        onChange={() => handleAlgebraDifficultyChange(value)}
+                        className="sr-only"
+                      />
+                      <span className="text-sm font-semibold">{value}</span>
+                      <span className="text-xs text-gray-500 mt-0.5">{range}</span>
+                      <span className="text-xs text-gray-500">{ops}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-gray-500 mt-2">
+                  Solve for ? using +, −, ×, and ÷.
+                </p>
+              </div>
+            );
+        }
         default: return null;
     }
   }
@@ -486,7 +555,7 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
           return (
             <fieldset key={op} className="border border-gray-300 p-4 rounded-md mt-4">
               <legend className="text-md font-semibold text-sky-700 px-2">
-                {op === OperationType.RIDDLE ? 'Riddle Settings' : `${op} Limits`}
+                {op === OperationType.RIDDLE || op === OperationType.ALGEBRA ? `${op} Settings` : `${op} Limits`}
               </legend>
               {renderLimitInputs(op, currentOpSettings)}
             </fieldset>

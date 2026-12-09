@@ -125,6 +125,27 @@ function isFractionPart(part: string | FractionType): part is FractionType {
  *  - "(3/4) + (1/2) = ?" -> "three over four, plus, one over two"
  */
 export function questionToSpokenText(question: Question): string {
+  // Handle Algebra: equations containing ? (e.g. "? × 4 = 8", "3 × (? + 4) = 21")
+  if (question.operation === OperationType.ALGEBRA) {
+    const rawAlgebra = question.parts.join(' ').trim();
+    return rawAlgebra
+      // Unwrap single negative number parentheses like "(-4)" -> "-4"
+      .replace(/\((-\d+(?:\.\d+)?)\)/g, '$1')
+      // Speak grouped parenthetical expressions like "(? + 4)" clearly
+      .replace(/\(([^()]+)\)/g, 'the quantity $1,')
+      .replace(/\?/g, 'x')
+      .replace(/=/g, 'equals')
+      .replace(/×/g, 'times')
+      .replace(/÷/g, 'divided by')
+      .replace(/\+/g, 'plus')
+      // Replace binary subtraction (surrounded by spaces) before converting negative signs on numbers
+      .replace(/\s-\s/g, ' minus ')
+      .replace(/-?\d+(?:\.\d+)?/g, (num) => formatNumberStringForSpeech(num))
+      .replace(/\s+,/g, ',')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   // Handle Riddles: natural English sentences with embedded numbers in 1..20
   if (question.operation === OperationType.RIDDLE) {
     const rawRiddle = question.parts.join(' ').trim();
