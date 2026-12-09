@@ -1,10 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { OperationType, type AllPracticeSettings, type PracticeSettings, ALL_OPERATIONS, AnswerFormat } from '../types';
+import { OperationType, type AllPracticeSettings, type PracticeSettings, ALL_OPERATIONS, AnswerFormat, QuestionFormat } from '../types';
+import { unlockSpeechSynthesis } from '../utils/speechHelpers';
 
 interface SettingsFormProps {
   initialSettings: AllPracticeSettings;
   initialAnswerFormat: AnswerFormat;
-  onStartPractice: (operations: OperationType[], settings: AllPracticeSettings, answerFormat: AnswerFormat) => void;
+  initialQuestionFormat: QuestionFormat;
+  onStartPractice: (
+    operations: OperationType[],
+    settings: AllPracticeSettings,
+    answerFormat: AnswerFormat,
+    questionFormat: QuestionFormat
+  ) => void;
 }
 
 const defaultSettingsForOperation = (op: OperationType): PracticeSettings => {
@@ -26,10 +33,16 @@ const defaultSettingsForOperation = (op: OperationType): PracticeSettings => {
   }
 };
 
-const SettingsForm: React.FC<SettingsFormProps> = ({ initialSettings, initialAnswerFormat, onStartPractice }) => {
+const SettingsForm: React.FC<SettingsFormProps> = ({
+  initialSettings,
+  initialAnswerFormat,
+  initialQuestionFormat,
+  onStartPractice,
+}) => {
   const [currentSettings, setCurrentSettings] = useState<AllPracticeSettings>(initialSettings);
   const [selectedOperations, setSelectedOperations] = useState<OperationType[]>([ALL_OPERATIONS[0]]);
   const [answerFormat, setAnswerFormat] = useState<AnswerFormat>(initialAnswerFormat);
+  const [questionFormat, setQuestionFormat] = useState<QuestionFormat>(initialQuestionFormat);
 
   // Sync currentSettings with initialSettings when prop changes
   useEffect(() => {
@@ -40,9 +53,18 @@ const SettingsForm: React.FC<SettingsFormProps> = ({ initialSettings, initialAns
     setAnswerFormat(initialAnswerFormat);
   }, [initialAnswerFormat]);
 
+  useEffect(() => {
+    setQuestionFormat(initialQuestionFormat);
+  }, [initialQuestionFormat]);
+
   const handleAnswerFormatChange = (format: AnswerFormat) => {
     setAnswerFormat(format);
     localStorage.setItem('mathAppAnswerFormat', format);
+  };
+
+  const handleQuestionFormatChange = (format: QuestionFormat) => {
+    setQuestionFormat(format);
+    localStorage.setItem('mathAppQuestionFormat', format);
   };
 
   const handleOperationToggle = (opToToggle: OperationType) => {
@@ -146,7 +168,10 @@ const SettingsForm: React.FC<SettingsFormProps> = ({ initialSettings, initialAns
         }
       }
     }
-    onStartPractice(selectedOperations, settingsToSubmit, answerFormat);
+    if (questionFormat === QuestionFormat.AUDIO) {
+      unlockSpeechSynthesis();
+    }
+    onStartPractice(selectedOperations, settingsToSubmit, answerFormat, questionFormat);
   };
 
   const renderLimitInputs = (op: OperationType, opSettings: PracticeSettings) => {
@@ -304,6 +329,48 @@ const SettingsForm: React.FC<SettingsFormProps> = ({ initialSettings, initialAns
                 <span id={`label-${op}`} className="text-sm font-medium text-gray-700">{op}</span>
               </label>
             ))}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-lg font-medium text-gray-800 mb-2">
+            Question Format
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label
+              className={`flex items-center space-x-2 p-3 border-2 rounded-lg cursor-pointer transition-colors ${
+                questionFormat === QuestionFormat.TEXT
+                  ? 'border-sky-500 bg-sky-50'
+                  : 'border-gray-300 hover:bg-sky-50/50'
+              }`}
+            >
+              <input
+                type="radio"
+                name="questionFormat"
+                checked={questionFormat === QuestionFormat.TEXT}
+                onChange={() => handleQuestionFormatChange(QuestionFormat.TEXT)}
+                className="form-radio h-5 w-5 text-sky-600 focus:ring-sky-500"
+                aria-labelledby="label-question-text"
+              />
+              <span id="label-question-text" className="text-sm font-medium text-gray-800">{QuestionFormat.TEXT}</span>
+            </label>
+            <label
+              className={`flex items-center space-x-2 p-3 border-2 rounded-lg cursor-pointer transition-colors ${
+                questionFormat === QuestionFormat.AUDIO
+                  ? 'border-sky-500 bg-sky-50'
+                  : 'border-gray-300 hover:bg-sky-50/50'
+              }`}
+            >
+              <input
+                type="radio"
+                name="questionFormat"
+                checked={questionFormat === QuestionFormat.AUDIO}
+                onChange={() => handleQuestionFormatChange(QuestionFormat.AUDIO)}
+                className="form-radio h-5 w-5 text-sky-600 focus:ring-sky-500"
+                aria-labelledby="label-question-audio"
+              />
+              <span id="label-question-audio" className="text-sm font-medium text-gray-800">{QuestionFormat.AUDIO}</span>
+            </label>
           </div>
         </div>
 

@@ -59,6 +59,11 @@ export type AllPracticeSettings = {
   [key in OperationType]: PracticeSettings;
 };
 
+export enum QuestionFormat {
+  TEXT = 'Text',
+  AUDIO = 'Audio',
+}
+
 export enum AnswerFormat {
   MULTIPLE_CHOICE = 'Multiple Choice',
   OPEN_ENDED = 'Open Ended',

@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { GameState, OperationType, type PracticeSettings, type AllPracticeSettings, type PracticeStat, type FinalStats, ALL_OPERATIONS, AnswerFormat } from './types';
+import { GameState, OperationType, type PracticeSettings, type AllPracticeSettings, type PracticeStat, type FinalStats, ALL_OPERATIONS, AnswerFormat, QuestionFormat } from './types';
+import { unlockSpeechSynthesis } from './utils/speechHelpers';
 import Header from './components/Header';
 import SettingsForm, { initialGlobalSettings } from './components/SettingsForm';
 import PracticeScreen from './components/PracticeScreen';
@@ -41,6 +42,12 @@ const App: React.FC = () => {
       : AnswerFormat.MULTIPLE_CHOICE;
 
   const [activeAnswerFormat, setActiveAnswerFormat] = useState<AnswerFormat>(initialAnswerFormat);
+  const savedQuestionFormat = localStorage.getItem('mathAppQuestionFormat');
+  const initialQuestionFormat =
+    savedQuestionFormat === QuestionFormat.AUDIO || savedQuestionFormat === QuestionFormat.TEXT
+      ? savedQuestionFormat
+      : QuestionFormat.TEXT;
+  const [activeQuestionFormat, setActiveQuestionFormat] = useState<QuestionFormat>(initialQuestionFormat);
   const savedSettings = localStorage.getItem('mathAppSettings');
 const [allSettings, setAllSettings] = useState<AllPracticeSettings>(
   savedSettings ? JSON.parse(savedSettings) : initialGlobalSettings
@@ -59,10 +66,21 @@ const [allSettings, setAllSettings] = useState<AllPracticeSettings>(
     localStorage.setItem('mathAppAnswerFormat', activeAnswerFormat);
   }, [activeAnswerFormat]);
 
-  const handleStartPractice = useCallback((operations: OperationType[], settings: AllPracticeSettings, answerFormat: AnswerFormat) => {
+  // Persist selected question format to localStorage whenever it changes
+  useEffect(() => {
+    localStorage.setItem('mathAppQuestionFormat', activeQuestionFormat);
+  }, [activeQuestionFormat]);
+
+  const handleStartPractice = useCallback((
+    operations: OperationType[],
+    settings: AllPracticeSettings,
+    answerFormat: AnswerFormat,
+    questionFormat: QuestionFormat
+  ) => {
     setActiveOperations(operations);
     setActivePracticeAllSettings(settings);
     setActiveAnswerFormat(answerFormat);
+    setActiveQuestionFormat(questionFormat);
     setAllSettings(settings); // Keep global settings state updated
     setGameState(GameState.PRACTICING);
   }, []);
@@ -88,12 +106,15 @@ const [allSettings, setAllSettings] = useState<AllPracticeSettings>(
 
   const handleRestartSameSettings = useCallback(() => {
     if (activeOperations && activeOperations.length > 0 && activePracticeAllSettings) {
+      if (activeQuestionFormat === QuestionFormat.AUDIO) {
+        unlockSpeechSynthesis();
+      }
       setGameState(GameState.PRACTICING);
     } else {
       // Fallback if state is inconsistent
       setGameState(GameState.SETTINGS);
     }
-  }, [activeOperations, activePracticeAllSettings]);
+  }, [activeOperations, activePracticeAllSettings, activeQuestionFormat]);
 
   const handleGoToSettings = useCallback(() => {
     setGameState(GameState.SETTINGS);
@@ -104,21 +125,50 @@ const [allSettings, setAllSettings] = useState<AllPracticeSettings>(
     
     switch (gameState) {
       case GameState.SETTINGS:
-        return <SettingsForm initialSettings={allSettings} initialAnswerFormat={activeAnswerFormat} onStartPractice={handleStartPractice} />;
+        return (
+          <SettingsForm
+            initialSettings={allSettings}
+            initialAnswerFormat={activeAnswerFormat}
+            initialQuestionFormat={activeQuestionFormat}
+            onStartPractice={handleStartPractice}
+          />
+        );
       case GameState.PRACTICING:
         if (activeOperations && activeOperations.length > 0 && activePracticeAllSettings) {
-          return <PracticeScreen operations={activeOperations} allSettings={activePracticeAllSettings} answerFormat={activeAnswerFormat} onEndPractice={handleEndPractice} />;
+          return (
+            <PracticeScreen
+              operations={activeOperations}
+              allSettings={activePracticeAllSettings}
+              answerFormat={activeAnswerFormat}
+              questionFormat={activeQuestionFormat}
+              onEndPractice={handleEndPractice}
+            />
+          );
         }
         // Fallback if state is inconsistent
         setGameState(GameState.SETTINGS); 
-        return <SettingsForm initialSettings={allSettings} initialAnswerFormat={activeAnswerFormat} onStartPractice={handleStartPractice} />;
+        return (
+          <SettingsForm
+            initialSettings={allSettings}
+            initialAnswerFormat={activeAnswerFormat}
+            initialQuestionFormat={activeQuestionFormat}
+            onStartPractice={handleStartPractice}
+          />
+        );
       case GameState.RESULTS:
         if (finalStats) {
           return <ResultsScreen stats={finalStats} detailedStats={detailedPracticeStats} onRestartSameSettings={handleRestartSameSettings} onGoToSettings={handleGoToSettings} />;
         }
         // Fallback if stats are missing
         setGameState(GameState.SETTINGS);
-        return <SettingsForm initialSettings={allSettings} initialAnswerFormat={activeAnswerFormat} onStartPractice={handleStartPractice} />;
+        return (
+          <SettingsForm
+            initialSettings={allSettings}
+            initialAnswerFormat={activeAnswerFormat}
+            initialQuestionFormat={activeQuestionFormat}
+            onStartPractice={handleStartPractice}
+          />
+        );
       default:
         return <p>Loading...</p>;
     }

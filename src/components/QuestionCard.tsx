@@ -1,14 +1,17 @@
 import React from 'react';
-import { type Question, type Answer, type FractionType } from '../types';
+import { QuestionFormat, type Question, type Answer, type FractionType } from '../types';
 import { formatAnswer, getDisplayDecimalPlaces } from '../utils/mathHelpers';
+import { stopSpeaking } from '../utils/speechHelpers';
 import VerticalFraction from './VerticalFraction';
+import AudioQuestionPrompt from './AudioQuestionPrompt';
 
 interface QuestionCardProps {
   question: Question;
+  questionFormat: QuestionFormat;
   onAnswerSelect: (answer: Answer) => void;
 }
 
-const QuestionCard: React.FC<QuestionCardProps> = ({ question, onAnswerSelect }) => {
+const QuestionCard: React.FC<QuestionCardProps> = ({ question, questionFormat, onAnswerSelect }) => {
   
   const getButtonClass = () => {
     // Added: aspect-square, flex, items-center, justify-center
@@ -27,23 +30,30 @@ const QuestionCard: React.FC<QuestionCardProps> = ({ question, onAnswerSelect })
 
   return (
     <div className="bg-white p-6 sm:p-8 rounded-xl shadow-2xl w-full max-w-xl">
-      <h3 className="text-xl sm:text-2xl font-bold text-gray-800 mb-6 text-center min-h-[3em] flex items-center justify-center flex-wrap">
-        {question.parts.map((part, index) => (
-          <React.Fragment key={index}>
-            {isFractionType(part) ? (
-              <VerticalFraction fraction={part} />
-            ) : (
-              <span className="mx-1">{part}</span>
-            )}
-          </React.Fragment>
-        ))}
-      </h3>
+      {questionFormat === QuestionFormat.AUDIO ? (
+        <AudioQuestionPrompt question={question} />
+      ) : (
+        <h3 className="text-xl sm:text-2xl font-bold text-gray-800 mb-6 text-center min-h-[3em] flex items-center justify-center flex-wrap">
+          {question.parts.map((part, index) => (
+            <React.Fragment key={index}>
+              {isFractionType(part) ? (
+                <VerticalFraction fraction={part} />
+              ) : (
+                <span className="mx-1">{part}</span>
+              )}
+            </React.Fragment>
+          ))}
+        </h3>
+      )}
       {/* Changed grid layout to always be grid-cols-2 */}
       <div className="grid grid-cols-2 gap-4">
         {question.choices.map((choice, index) => (
           <button
             key={index}
-            onClick={() => onAnswerSelect(choice)}
+            onClick={() => {
+              stopSpeaking();
+              onAnswerSelect(choice);
+            }}
             className={getButtonClass()}
             aria-label={`Answer choice ${index + 1}: ${isFraction(choice) ? `${choice.numerator} over ${choice.denominator}` : formatAnswer(choice, question.decimalPlaces)}`}
           >

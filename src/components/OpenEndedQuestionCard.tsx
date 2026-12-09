@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { OperationType, type Question, type Answer, type FractionType } from '../types';
+import { OperationType, QuestionFormat, type Question, type Answer, type FractionType } from '../types';
 import { areAnswersEqual, formatAnswer } from '../utils/mathHelpers';
+import { stopSpeaking } from '../utils/speechHelpers';
 import VerticalFraction from './VerticalFraction';
 import NumericKeypad from './NumericKeypad';
+import AudioQuestionPrompt from './AudioQuestionPrompt';
 
 interface OpenEndedQuestionCardProps {
   question: Question;
+  questionFormat: QuestionFormat;
   onAnswerSubmit: (answer: Answer, isCorrect: boolean) => void;
 }
 
@@ -49,7 +52,7 @@ function useIsTouchMobile(): boolean {
   return isTouchMobile;
 }
 
-const OpenEndedQuestionCard: React.FC<OpenEndedQuestionCardProps> = ({ question, onAnswerSubmit }) => {
+const OpenEndedQuestionCard: React.FC<OpenEndedQuestionCardProps> = ({ question, questionFormat, onAnswerSubmit }) => {
   const [userInput, setUserInput] = useState('');
   const [feedback, setFeedback] = useState<{ message: string; isCorrect: boolean } | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -166,6 +169,7 @@ const OpenEndedQuestionCard: React.FC<OpenEndedQuestionCardProps> = ({ question,
     }
 
     setValidationError(null);
+    stopSpeaking();
     const isCorrect = areAnswersEqual(parsedAnswer, question.correctAnswer, question.decimalPlaces);
 
     if (isCorrect) {
@@ -199,18 +203,22 @@ const OpenEndedQuestionCard: React.FC<OpenEndedQuestionCardProps> = ({ question,
 
   return (
     <div className="bg-white p-4 sm:p-6 rounded-xl shadow-2xl w-full max-w-xl">
-      {/* Question prompt */}
-      <h3 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-3 sm:mb-4 text-center min-h-[2.2em] flex items-center justify-center flex-wrap">
-        {question.parts.map((part, index) => (
-          <React.Fragment key={index}>
-            {isFractionType(part) ? (
-              <VerticalFraction fraction={part} />
-            ) : (
-              <span className="mx-1">{part}</span>
-            )}
-          </React.Fragment>
-        ))}
-      </h3>
+      {/* Question prompt: Text or Audio */}
+      {questionFormat === QuestionFormat.AUDIO ? (
+        <AudioQuestionPrompt question={question} disabled={isLocked} />
+      ) : (
+        <h3 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-3 sm:mb-4 text-center min-h-[2.2em] flex items-center justify-center flex-wrap">
+          {question.parts.map((part, index) => (
+            <React.Fragment key={index}>
+              {isFractionType(part) ? (
+                <VerticalFraction fraction={part} />
+              ) : (
+                <span className="mx-1">{part}</span>
+              )}
+            </React.Fragment>
+          ))}
+        </h3>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-3">
         {isTouchMobile ? (

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { type Question, type Answer, type OperationType, type AllPracticeSettings, type PracticeStat, AnswerFormat } from '../types';
+import { type Question, type Answer, type OperationType, type AllPracticeSettings, type PracticeStat, AnswerFormat, QuestionFormat } from '../types';
 import { generateQuestion, areAnswersEqual, getRandomInt } from '../utils/mathHelpers';
+import { stopSpeaking } from '../utils/speechHelpers';
 import QuestionCard from './QuestionCard';
 import OpenEndedQuestionCard from './OpenEndedQuestionCard';
 
@@ -8,10 +9,11 @@ interface PracticeScreenProps {
   operations: OperationType[];
   allSettings: AllPracticeSettings;
   answerFormat: AnswerFormat;
+  questionFormat: QuestionFormat;
   onEndPractice: (stats: PracticeStat[], totalTimeMs: number) => void;
 }
 
-const PracticeScreen: React.FC<PracticeScreenProps> = ({ operations, allSettings, answerFormat, onEndPractice }) => {
+const PracticeScreen: React.FC<PracticeScreenProps> = ({ operations, allSettings, answerFormat, questionFormat, onEndPractice }) => {
   const [currentQuestion, setCurrentQuestion] = useState<Question | null>(null);
   const [correctAnswers, setCorrectAnswers] = useState(0);
   const [incorrectAnswers, setIncorrectAnswers] = useState(0);
@@ -50,7 +52,10 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({ operations, allSettings
     const timerId = setInterval(() => {
       setElapsedTimeMs(prevTime => prevTime + 100);
     }, 100);
-    return () => clearInterval(timerId);
+    return () => {
+      clearInterval(timerId);
+      stopSpeaking();
+    };
   }, []);
 
   const handleAnswerSelect = (selectedAnswer: Answer) => {
@@ -102,7 +107,10 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({ operations, allSettings
           )}
         </div>
         <button
-          onClick={() => onEndPractice(practiceStats, elapsedTimeMs)}
+          onClick={() => {
+            stopSpeaking();
+            onEndPractice(practiceStats, elapsedTimeMs);
+          }}
           className="bg-red-500 hover:bg-red-600 text-white text-sm sm:text-base font-semibold py-1.5 sm:py-2 px-3 sm:px-4 rounded-lg shadow-md transition duration-150"
           aria-label="End Practice Session"
         >
@@ -128,12 +136,14 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({ operations, allSettings
       {currentQuestion && answerFormat === AnswerFormat.MULTIPLE_CHOICE && (
         <QuestionCard 
           question={currentQuestion} 
+          questionFormat={questionFormat}
           onAnswerSelect={handleAnswerSelect}
         />
       )}
       {currentQuestion && answerFormat === AnswerFormat.OPEN_ENDED && (
         <OpenEndedQuestionCard 
           question={currentQuestion} 
+          questionFormat={questionFormat}
           onAnswerSubmit={(answer, isCorrect) => handleAnswerSelect(answer)}
         />
       )}
