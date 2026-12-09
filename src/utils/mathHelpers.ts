@@ -1,4 +1,4 @@
-import { OperationType, type Question, type Answer, type FractionType, type PracticeSettings } from '../types';
+import { OperationType, RiddleDifficulty, type Question, type Answer, type FractionType, type PracticeSettings } from '../types';
 
 export function getRandomInt(min: number, max: number): number {
   min = Math.ceil(min);
@@ -207,6 +207,292 @@ function generateFractionDistractors(correctAnswer: FractionType, count: number,
 }
 
 
+interface RiddleNode {
+  text: string;
+  value: number;
+  op: '+' | '-' | '×' | '÷';
+  isNounPhrase: boolean;
+  templateKey: string;
+}
+
+const RIDDLE_NUM_MIN = 1;
+const RIDDLE_NUM_MAX = 20;
+
+function pickRandom<T>(items: T[]): T {
+  return items[getRandomInt(0, items.length - 1)];
+}
+
+function buildBaseRiddleNode(requireNounPhrase: boolean, preferSmallValues: boolean): RiddleNode {
+  const ops: Array<'+' | '-' | '×' | '÷'> = ['+', '-', '×', '÷'];
+  const op = pickRandom(ops);
+
+  switch (op) {
+    case '+': {
+      const upper = preferSmallValues ? 12 : RIDDLE_NUM_MAX;
+      const a = getRandomInt(RIDDLE_NUM_MIN, upper);
+      const b = getRandomInt(RIDDLE_NUM_MIN, upper);
+      if (requireNounPhrase) {
+        return { text: `the sum of ${a} and ${b}`, value: a + b, op: '+', isNounPhrase: true, templateKey: 'sum' };
+      }
+      const choice = getRandomInt(0, 2);
+      if (choice === 0) {
+        return { text: `${a} more than ${b}`, value: b + a, op: '+', isNounPhrase: false, templateKey: 'more' };
+      }
+      if (choice === 1) {
+        return { text: `the sum of ${a} and ${b}`, value: a + b, op: '+', isNounPhrase: true, templateKey: 'sum' };
+      }
+      return { text: `${a} plus ${b}`, value: a + b, op: '+', isNounPhrase: false, templateKey: 'plus' };
+    }
+    case '-': {
+      const upper = preferSmallValues ? 15 : RIDDLE_NUM_MAX;
+      if (requireNounPhrase) {
+        const a = getRandomInt(3, upper);
+        const b = getRandomInt(RIDDLE_NUM_MIN, a - 1);
+        return { text: `the difference between ${a} and ${b}`, value: a - b, op: '-', isNounPhrase: true, templateKey: 'diff' };
+      }
+      const choice = getRandomInt(0, 2);
+      if (choice === 0) {
+        const a = getRandomInt(RIDDLE_NUM_MIN, upper);
+        const b = getRandomInt(RIDDLE_NUM_MIN, upper);
+        return { text: `${a} less than ${b}`, value: b - a, op: '-', isNounPhrase: false, templateKey: 'less' };
+      }
+      if (choice === 1) {
+        const a = getRandomInt(3, upper);
+        const b = getRandomInt(RIDDLE_NUM_MIN, a - 1);
+        return { text: `the difference between ${a} and ${b}`, value: a - b, op: '-', isNounPhrase: true, templateKey: 'diff' };
+      }
+      const a = getRandomInt(RIDDLE_NUM_MIN, upper);
+      const b = getRandomInt(RIDDLE_NUM_MIN, upper);
+      return { text: `${a} minus ${b}`, value: a - b, op: '-', isNounPhrase: false, templateKey: 'minus' };
+    }
+    case '×': {
+      const maxFactor = preferSmallValues ? 9 : 12;
+      const options: Array<() => RiddleNode> = [
+        () => {
+          const a = getRandomInt(2, maxFactor);
+          const b = getRandomInt(2, maxFactor);
+          return { text: `the product of ${a} and ${b}`, value: a * b, op: '×', isNounPhrase: true, templateKey: 'prod' };
+        },
+        () => {
+          const b = getRandomInt(2, preferSmallValues ? 12 : RIDDLE_NUM_MAX);
+          return { text: `double ${b}`, value: 2 * b, op: '×', isNounPhrase: true, templateKey: 'double' };
+        },
+        () => {
+          const b = getRandomInt(2, preferSmallValues ? 10 : RIDDLE_NUM_MAX);
+          return { text: `triple ${b}`, value: 3 * b, op: '×', isNounPhrase: true, templateKey: 'triple' };
+        },
+      ];
+      if (!requireNounPhrase) {
+        options.push(() => {
+          const a = getRandomInt(2, maxFactor);
+          const b = getRandomInt(2, maxFactor);
+          return { text: `${a} times ${b}`, value: a * b, op: '×', isNounPhrase: false, templateKey: 'times' };
+        });
+      }
+      return pickRandom(options)();
+    }
+    case '÷': {
+      // Build exact integer division with both dividend and divisor strictly in 1..20
+      const pairs: Array<{ dividend: number; divisor: number; quotient: number }> = [];
+      for (let divisor = 2; divisor <= 10; divisor++) {
+        for (let quotient = 1; quotient * divisor <= RIDDLE_NUM_MAX; quotient++) {
+          pairs.push({ dividend: quotient * divisor, divisor, quotient });
+        }
+      }
+      const chosen = pickRandom(pairs);
+      if (chosen.divisor === 2) {
+        if (!requireNounPhrase && Math.random() < 0.5) {
+          return { text: `${chosen.dividend} divided by 2`, value: chosen.quotient, op: '÷', isNounPhrase: false, templateKey: 'div' };
+        }
+        return { text: `half of ${chosen.dividend}`, value: chosen.quotient, op: '÷', isNounPhrase: true, templateKey: 'half' };
+      }
+      if (chosen.divisor === 3 && (requireNounPhrase || Math.random() < 0.5)) {
+        return { text: `a third of ${chosen.dividend}`, value: chosen.quotient, op: '÷', isNounPhrase: true, templateKey: 'third' };
+      }
+      if (chosen.divisor === 4 && (requireNounPhrase || Math.random() < 0.5)) {
+        return { text: `a quarter of ${chosen.dividend}`, value: chosen.quotient, op: '÷', isNounPhrase: true, templateKey: 'quarter' };
+      }
+      if (!requireNounPhrase) {
+        return { text: `${chosen.dividend} divided by ${chosen.divisor}`, value: chosen.quotient, op: '÷', isNounPhrase: false, templateKey: 'div' };
+      }
+      // Fallback noun phrase for division when divisor > 4
+      const evenDividend = getRandomInt(1, 10) * 2;
+      return { text: `half of ${evenDividend}`, value: evenDividend / 2, op: '÷', isNounPhrase: true, templateKey: 'half' };
+    }
+  }
+}
+
+function wrapRiddleNode(inner: RiddleNode, requireNounPhrase: boolean): RiddleNode {
+  const candidates: Array<() => RiddleNode> = [];
+
+  // Addition wrappers
+  if (!requireNounPhrase && (inner.isNounPhrase || inner.op === '×' || inner.op === '÷')) {
+    candidates.push(() => {
+      const k = getRandomInt(RIDDLE_NUM_MIN, RIDDLE_NUM_MAX);
+      return { text: `${k} more than ${inner.text}`, value: inner.value + k, op: '+', isNounPhrase: false, templateKey: 'more' };
+    });
+  }
+  if (inner.isNounPhrase && inner.templateKey !== 'sum') {
+    candidates.push(() => {
+      const k = getRandomInt(RIDDLE_NUM_MIN, 15);
+      return { text: `the sum of ${k} and ${inner.text}`, value: k + inner.value, op: '+', isNounPhrase: true, templateKey: 'sum' };
+    });
+  }
+
+  // Subtraction wrappers
+  if (!requireNounPhrase && (inner.isNounPhrase || inner.op === '×' || inner.op === '÷')) {
+    candidates.push(() => {
+      const k = getRandomInt(RIDDLE_NUM_MIN, RIDDLE_NUM_MAX);
+      return { text: `${k} less than ${inner.text}`, value: inner.value - k, op: '-', isNounPhrase: false, templateKey: 'less' };
+    });
+  }
+  if (inner.isNounPhrase && inner.templateKey !== 'diff' && !inner.text.includes(' and ') && inner.value > 2) {
+    candidates.push(() => {
+      const maxK = Math.min(RIDDLE_NUM_MAX, inner.value - 1);
+      const k = getRandomInt(RIDDLE_NUM_MIN, maxK);
+      return { text: `the difference between ${inner.text} and ${k}`, value: inner.value - k, op: '-', isNounPhrase: true, templateKey: 'diff' };
+    });
+  }
+  if (inner.isNounPhrase && inner.templateKey !== 'diff' && inner.value >= 1 && inner.value < RIDDLE_NUM_MAX) {
+    candidates.push(() => {
+      const k = getRandomInt(inner.value + 1, RIDDLE_NUM_MAX);
+      return { text: `the difference between ${k} and ${inner.text}`, value: k - inner.value, op: '-', isNounPhrase: true, templateKey: 'diff' };
+    });
+  }
+
+  // Multiplication wrappers (avoid stacking multiplications or immediately cancelling half/third/quarter)
+  const isFractionalDiv = inner.templateKey === 'half' || inner.templateKey === 'third' || inner.templateKey === 'quarter';
+  if (inner.isNounPhrase && inner.op !== '×' && Math.abs(inner.value) <= 50) {
+    if (!isFractionalDiv) {
+      candidates.push(() => ({
+        text: `double ${inner.text}`,
+        value: inner.value * 2,
+        op: '×',
+        isNounPhrase: true,
+        templateKey: 'double',
+      }));
+      candidates.push(() => ({
+        text: `triple ${inner.text}`,
+        value: inner.value * 3,
+        op: '×',
+        isNounPhrase: true,
+        templateKey: 'triple',
+      }));
+    }
+    candidates.push(() => {
+      const maxMult = Math.abs(inner.value) <= 15 ? 8 : 5;
+      let k = getRandomInt(2, maxMult);
+      if (inner.templateKey === 'half' && k % 2 === 0) k = 3;
+      if (inner.templateKey === 'third' && k % 3 === 0) k = 2;
+      if (inner.templateKey === 'quarter' && k % 2 === 0) k = 3;
+      return {
+        text: `${k} times ${inner.text}`,
+        value: k * inner.value,
+        op: '×',
+        isNounPhrase: true,
+        templateKey: 'times',
+      };
+    });
+  }
+
+  // Division wrappers (only when inner divides cleanly and doesn't trivially cancel double/triple)
+  const isSmallMult = inner.templateKey === 'double' || inner.templateKey === 'triple';
+  if (inner.isNounPhrase && inner.op !== '÷' && !isSmallMult && inner.value !== 0) {
+    if (inner.value % 2 === 0) {
+      candidates.push(() => ({
+        text: `half of ${inner.text}`,
+        value: inner.value / 2,
+        op: '÷',
+        isNounPhrase: true,
+        templateKey: 'half',
+      }));
+    }
+    if (inner.value % 3 === 0) {
+      candidates.push(() => ({
+        text: `a third of ${inner.text}`,
+        value: inner.value / 3,
+        op: '÷',
+        isNounPhrase: true,
+        templateKey: 'third',
+      }));
+    }
+    if (inner.value % 4 === 0) {
+      candidates.push(() => ({
+        text: `a quarter of ${inner.text}`,
+        value: inner.value / 4,
+        op: '÷',
+        isNounPhrase: true,
+        templateKey: 'quarter',
+      }));
+    }
+    if (!requireNounPhrase) {
+      const divisors = [2, 3, 4, 5, 6, 7, 8, 9, 10].filter((d) => inner.value % d === 0 && Math.abs(inner.value) >= d);
+      if (divisors.length > 0) {
+        candidates.push(() => {
+          const d = pickRandom(divisors);
+          return {
+            text: `${inner.text}, divided by ${d}`,
+            value: inner.value / d,
+            op: '÷',
+            isNounPhrase: false,
+            templateKey: 'div',
+          };
+        });
+      }
+    }
+  }
+
+  // Guaranteed safe fallback if no candidate matched
+  if (candidates.length === 0) {
+    const k = getRandomInt(RIDDLE_NUM_MIN, 12);
+    if (requireNounPhrase) {
+      return { text: `the sum of ${k} and ${inner.text}`, value: k + inner.value, op: '+', isNounPhrase: true, templateKey: 'sum' };
+    }
+    return { text: `${k} more than ${inner.text}`, value: inner.value + k, op: '+', isNounPhrase: false, templateKey: 'more' };
+  }
+
+  return pickRandom(candidates)();
+}
+
+function generateRiddleExpression(difficulty: RiddleDifficulty): { text: string; answer: number } {
+  let layers: number;
+  switch (difficulty) {
+    case RiddleDifficulty.MEDIUM:
+      layers = getRandomInt(2, 3);
+      break;
+    case RiddleDifficulty.HARD:
+      layers = getRandomInt(3, 4);
+      break;
+    case RiddleDifficulty.EASY:
+    default:
+      layers = getRandomInt(1, 2);
+      break;
+  }
+
+  // For 2-layer Easy/Medium riddles, occasionally allow non-noun-phrase base like "8 divided by 2"
+  // so classic riddles like "4 more than 8 divided by 2" appear naturally
+  const allowClassicTwoLayer = layers === 2 && Math.random() < 0.45;
+  let node = buildBaseRiddleNode(layers > 1 && !allowClassicTwoLayer, layers >= 3);
+
+  for (let depth = 2; depth <= layers; depth++) {
+    const isOutermost = depth === layers;
+    const requireNounPhrase = !isOutermost;
+
+    // If base wasn't a noun phrase (classic 2-layer), only wrap with "more than" or "less than" if op is × or ÷
+    if (allowClassicTwoLayer && !node.isNounPhrase && (node.op === '+' || node.op === '-')) {
+      node = buildBaseRiddleNode(true, layers >= 3);
+    }
+
+    node = wrapRiddleNode(node, requireNounPhrase);
+  }
+
+  return {
+    text: `What is ${node.text}?`,
+    answer: node.value,
+  };
+}
+
+
 export function generateQuestion(operationType: OperationType, settings: PracticeSettings): Question {
   const id = Date.now().toString() + Math.random().toString();
   let questionParts: (string | FractionType)[] = [];
@@ -226,6 +512,7 @@ export function generateQuestion(operationType: OperationType, settings: Practic
     decimalSubtractionPlaces,
     decimalMultiplicationPlaces,
     decimalDivisionPlaces,
+    riddleDifficulty = RiddleDifficulty.EASY,
   } = settings;
 
 
@@ -396,6 +683,13 @@ export function generateQuestion(operationType: OperationType, settings: Practic
       choices = shuffleArray([roundedCorrect, ...filteredDistractors]);
       correctAnswer = roundedCorrect; 
       questionParts = [`${num1.toFixed(questionDecimalPlaces)} ${op} ${num2.toFixed(questionDecimalPlaces)} = ?`];
+      break;
+    }
+    case OperationType.RIDDLE: {
+      const riddle = generateRiddleExpression(riddleDifficulty);
+      correctAnswer = riddle.answer;
+      questionParts = [riddle.text];
+      choices = shuffleArray([correctAnswer, ...generateNumericDistractors(correctAnswer, numDistractors)]);
       break;
     }
     default:

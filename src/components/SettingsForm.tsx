@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { OperationType, type AllPracticeSettings, type PracticeSettings, ALL_OPERATIONS, AnswerFormat, QuestionFormat } from '../types';
+import { OperationType, RiddleDifficulty, type AllPracticeSettings, type PracticeSettings, ALL_OPERATIONS, AnswerFormat, QuestionFormat } from '../types';
 import { unlockSpeechSynthesis } from '../utils/speechHelpers';
 
 interface SettingsFormProps {
@@ -28,6 +28,8 @@ const defaultSettingsForOperation = (op: OperationType): PracticeSettings => {
       return { lower: 4, upper: 100 }; // Radicand range
     case OperationType.DECIMALS:
       return { lower: 1, upper: 10, decimalPlaces: 1 };
+    case OperationType.RIDDLE:
+      return { lower: 1, upper: 20, riddleDifficulty: RiddleDifficulty.EASY };
     default: // Addition, Subtraction, Multiplication, Division
       return { lower: 1, upper: 10 };
   }
@@ -75,6 +77,18 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
     );
   };
 
+  const handleRiddleDifficultyChange = (difficulty: RiddleDifficulty) => {
+    setCurrentSettings(prev => ({
+      ...prev,
+      [OperationType.RIDDLE]: {
+        ...prev[OperationType.RIDDLE],
+        lower: 1,
+        upper: 20,
+        riddleDifficulty: difficulty,
+      },
+    }));
+  };
+
   const handleInputChange = (op: OperationType, field: keyof PracticeSettings, value: string) => {
     const numValue = parseInt(value, 10);
     const processedValue = (value === "" || value === "-") ? value : (isNaN(numValue) ? currentSettings[op][field] : numValue);
@@ -110,6 +124,13 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
 
     for (const op of selectedOperations) {
       const opSettingsRef = settingsToSubmit[op];
+
+      if (op === OperationType.RIDDLE) {
+        opSettingsRef.lower = 1;
+        opSettingsRef.upper = 20;
+        opSettingsRef.riddleDifficulty = opSettingsRef.riddleDifficulty ?? RiddleDifficulty.EASY;
+        continue;
+      }
 
       opSettingsRef.lower = validateAndParseLimits(op, 'lower', 1, settingsToSubmit);
       opSettingsRef.upper = validateAndParseLimits(op, 'upper', 10, settingsToSubmit);
@@ -304,6 +325,45 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
                   </div>
                 </>
             );
+        case OperationType.RIDDLE: {
+            const selectedDifficulty = opSettings.riddleDifficulty ?? RiddleDifficulty.EASY;
+            const difficultyOptions: Array<{ value: RiddleDifficulty; hint: string }> = [
+              { value: RiddleDifficulty.EASY, hint: '1–2 layers' },
+              { value: RiddleDifficulty.MEDIUM, hint: '2–3 layers' },
+              { value: RiddleDifficulty.HARD, hint: '3–4 layers' },
+            ];
+            return (
+              <div className="mt-2">
+                <p className="text-sm font-medium text-gray-700 mb-2">Difficulty</p>
+                <div className="grid grid-cols-3 gap-3">
+                  {difficultyOptions.map(({ value, hint }) => (
+                    <label
+                      key={value}
+                      className={`flex flex-col items-center justify-center p-3 border-2 rounded-lg cursor-pointer transition-colors text-center ${
+                        selectedDifficulty === value
+                          ? 'border-sky-500 bg-sky-50 text-sky-800'
+                          : 'border-gray-300 hover:bg-sky-50/50 text-gray-700'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="riddleDifficulty"
+                        value={value}
+                        checked={selectedDifficulty === value}
+                        onChange={() => handleRiddleDifficultyChange(value)}
+                        className="sr-only"
+                      />
+                      <span className="text-sm font-semibold">{value}</span>
+                      <span className="text-xs text-gray-500 mt-0.5">{hint}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-gray-500 mt-2">
+                  Uses numbers from 1 to 20 with +, −, ×, and ÷.
+                </p>
+              </div>
+            );
+        }
         default: return null;
     }
   }
@@ -422,10 +482,12 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
 
         {ALL_OPERATIONS.map(op => {
           if (!selectedOperations.includes(op)) return null;
-          const currentOpSettings = currentSettings[op];
+          const currentOpSettings = currentSettings[op] ?? defaultSettingsForOperation(op);
           return (
             <fieldset key={op} className="border border-gray-300 p-4 rounded-md mt-4">
-              <legend className="text-md font-semibold text-sky-700 px-2">{op} Limits</legend>
+              <legend className="text-md font-semibold text-sky-700 px-2">
+                {op === OperationType.RIDDLE ? 'Riddle Settings' : `${op} Limits`}
+              </legend>
               {renderLimitInputs(op, currentOpSettings)}
             </fieldset>
           )

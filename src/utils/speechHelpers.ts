@@ -125,6 +125,19 @@ function isFractionPart(part: string | FractionType): part is FractionType {
  *  - "(3/4) + (1/2) = ?" -> "three over four, plus, one over two"
  */
 export function questionToSpokenText(question: Question): string {
+  // Handle Riddles: natural English sentences with embedded numbers in 1..20
+  if (question.operation === OperationType.RIDDLE) {
+    const rawRiddle = question.parts.join(' ').trim();
+    return rawRiddle
+      .replace(/×/g, ' times ')
+      .replace(/÷/g, ' divided by ')
+      .replace(/\+/g, ' plus ')
+      .replace(/-?\d+(?:\.\d+)?/g, (num) => formatNumberStringForSpeech(num))
+      .replace(/\?/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   // Handle Fractions (multi-part array containing FractionType objects and strings)
   if (question.operation === OperationType.FRACTIONS || question.parts.some(isFractionPart)) {
     const tokens: string[] = [];

@@ -49,9 +49,15 @@ const App: React.FC = () => {
       : QuestionFormat.TEXT;
   const [activeQuestionFormat, setActiveQuestionFormat] = useState<QuestionFormat>(initialQuestionFormat);
   const savedSettings = localStorage.getItem('mathAppSettings');
-const [allSettings, setAllSettings] = useState<AllPracticeSettings>(
-  savedSettings ? JSON.parse(savedSettings) : initialGlobalSettings
-);
+  const [allSettings, setAllSettings] = useState<AllPracticeSettings>(() => {
+    if (!savedSettings) return initialGlobalSettings;
+    try {
+      const parsed = JSON.parse(savedSettings);
+      return { ...initialGlobalSettings, ...parsed };
+    } catch {
+      return initialGlobalSettings;
+    }
+  });
   
   const [finalStats, setFinalStats] = useState<FinalStats | null>(null);
   const [detailedPracticeStats, setDetailedPracticeStats] = useState<PracticeStat[]>([]);

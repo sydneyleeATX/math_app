@@ -7,6 +7,7 @@ export enum OperationType {
   FRACTIONS = 'Fractions',
   SQUARE_ROOT = 'Square Root',
   DECIMALS = 'Decimal Operations',
+  RIDDLE = 'Riddle',
 }
 
 export const ALL_OPERATIONS: OperationType[] = [
@@ -18,7 +19,14 @@ export const ALL_OPERATIONS: OperationType[] = [
   OperationType.FRACTIONS,
   OperationType.SQUARE_ROOT,
   OperationType.DECIMALS,
+  OperationType.RIDDLE,
 ];
+
+export enum RiddleDifficulty {
+  EASY = 'Easy',
+  MEDIUM = 'Medium',
+  HARD = 'Hard',
+}
 
 export interface FractionType { // Renamed from Fraction to FractionType
   numerator: number;
@@ -53,6 +61,8 @@ export interface PracticeSettings {
   decimalSubtractionPlaces?: number;
   decimalMultiplicationPlaces?: number;
   decimalDivisionPlaces?: number;
+  // Specific for riddles
+  riddleDifficulty?: RiddleDifficulty;
 }
 
 export type AllPracticeSettings = {
